@@ -1,10 +1,10 @@
 /**
- * Security Panel Card — Home Assistant dashboard card. Version 1.3
+ * Security Panel Card — Home Assistant dashboard card. Version 1.4
  * Copyright (c) 2026 luigi-regolo. SPDX-License-Identifier: GPL-3.0-only.
  * No external scripts, fonts, analytics or assets.
  * The optional lock PIN is a CLIENT-SIDE UI confirmation only, NOT access control.
  */
-const SP_VERSION = '1.3';
+const SP_VERSION = '1.4';
 const SP_TAG = 'security-panel-card';
 const SP_EDITOR_TAG = 'security-panel-card-editor';
 /* ---------------------------------------------------------------- languages */
@@ -45,7 +45,7 @@ const SP_STR = {
   l_locking: ['Blocco in corso', 'Locking', 'Wird verriegelt', 'Verrouillage en cours'],
   l_unlocking: ['Sblocco in corso', 'Unlocking', 'Wird entriegelt', 'Déverrouillage en cours'],
   l_jammed: ['Bloccata · Errore', 'Jammed', 'Blockiert', 'Coincée'],
-  bat: ['Batteria {n}%', 'Battery {n}%', 'Batterie {n} %', 'Batterie {n} %'],
+  bat: ['Batteria {n}%', 'Battery {n}%', 'Batterie {n}\u00a0%', 'Batterie {n}\u00a0%'],
   nvr_none: ['Stato non rilevato', 'State not detected', 'Status nicht erfasst', 'État non détecté'],
   nvr_s: ['Stato: {s}', 'State: {s}', 'Status: {s}', 'État : {s}'],
   nvr_mon: ['Monitorato', 'Monitored', 'Überwacht', 'Surveillé'],
@@ -74,7 +74,7 @@ const SP_STR = {
   b_siren_off: ['Spegni sirena', 'Silence siren', 'Sirene ausschalten', 'Éteindre la sirène'],
   siren_manual: ['Controllo manuale sirena', 'Manual siren control', 'Manuelle Sirenensteuerung', 'Commande manuelle de la sirène'],
   last_alarm: ['Ultimo allarme: {ago}', 'Last alarm: {ago}', 'Letzter Alarm: {ago}', 'Dernière alarme : {ago}'],
-  last_alarm_q: ['Ultimo allarme: consulta storico', 'Last alarm: view history', 'Letzter Alarm: Verlauf ansehen', 'Dernière alarme : voir l’historique'],
+  last_alarm_q: ['Storico', 'History', 'Verlauf', 'Historique'],
   // tiles
   cfg_needed: ['Da configurare', 'Not configured', 'Nicht konfiguriert', 'À configurer'],
   st_open: ['Aperta', 'Open', 'Offen', 'Ouverte'],
@@ -95,7 +95,7 @@ const SP_STR = {
   rec_inactive: ['REC inattiva', 'REC off', 'REC aus', 'REC inactif'],
   rec_nd: ['REC n/d', 'REC n/a', 'REC k. A.', 'REC n/d'],
   mv_nd: ['Movimento n/d', 'Motion n/a', 'Bewegung k. A.', 'Mouvement n/d'],
-  tile_bat: ['Batteria {n}%', 'Battery {n}%', 'Batterie {n} %', 'Batterie {n} %'],
+  tile_bat: ['Batteria {n}%', 'Battery {n}%', 'Batterie {n}\u00a0%', 'Batterie {n}\u00a0%'],
   d_door: ['Dettagli porta', 'Door details', 'Türdetails', 'Détails de la porte'],
   d_windows: ['Dettagli finestre', 'Window details', 'Fensterdetails', 'Détails des fenêtres'],
   d_motion: ['Dettagli movimento', 'Motion details', 'Bewegungsdetails', 'Détails du mouvement'],
@@ -340,6 +340,11 @@ function spConfig(raw = {}) {
   cfg.lock_pin_hash = /^pbkdf2-sha256:120000:[0-9a-f]{32}:[0-9a-f]{64}$/.test(cfg.lock_pin_hash || '') ? cfg.lock_pin_hash : '';
   return cfg;
 }
+// Automatic theme: Home Assistant's own light/dark choice wins; the system setting is only a fallback.
+function spDarkMode(hass, media) {
+  const d = hass?.themes?.darkMode;
+  return typeof d === 'boolean' ? d : !!media?.matches;
+}
 function spKnown(entity) { return !!entity && entity.state !== 'unavailable' && entity.state !== 'unknown' && entity.state !== ''; }
 function spSensorState(entity) { return !spKnown(entity) ? 'unknown' : entity.state === 'on' ? 'active' : entity.state === 'off' ? 'inactive' : 'other'; }
 function spPercent(entity) {
@@ -352,7 +357,7 @@ const SP_ICONS=Object.freeze({
   video:'cctv', power:'power', lock:'lock-outline', unlock:'lock-open-outline',
   door:'door-closed', window:'window-closed-variant', motion:'motion-sensor', eye:'doorbell-video',
   chevron:'chevron-right', x:'close', back:'arrow-left', battery:'battery', alert:'alert',
-  siren:'alarm-light', circle:'check-circle-outline', settings:'cog-outline', backspace:'backspace-outline', image:'image-outline', info:'information-outline', expand:'arrow-expand'
+  siren:'alarm-light', circle:'check-circle-outline', settings:'cog-outline', backspace:'backspace-outline', history:'history', image:'image-outline', info:'information-outline', expand:'arrow-expand'
 });
 function spIcon(name){return `<ha-icon class="sp-icon" icon="mdi:${SP_ICONS[name]||'checkbox-marked-circle-outline'}"></ha-icon>`;}
 function spStateIcon(id, fallback){return id && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id)
@@ -410,9 +415,9 @@ const SP_STYLE = `
 :host([data-theme="dark"]){--sp-bg:#101211;--sp-tile:#191c1a;--sp-circle:#282b29;--sp-line:#2b302c;--sp-text:#f5f7f4;--sp-muted:#bbc5bd;--sp-button:#282d29;--sp-accent:#0e795d;--sp-red:#e85e64;--sp-away:#246a83;--sp-amber:#e8b04d;--sp-amber-bg:#3a2d12}
 :host([data-theme="light"]) .active-accent{color:#fff}
 *{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:2px solid var(--sp-accent);outline-offset:2px}
-.sp-icon{width:21px;height:21px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;--mdc-icon-size:21px}.sp-cq{container-type:inline-size}.sp-shell{position:relative;padding:14px;background:var(--sp-bg);border:1px solid var(--sp-line);border-radius:26px;min-width:0}
+.sp-icon{width:21px;height:21px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;--mdc-icon-size:21px}.sp-root{display:block}.sp-cq{container-type:inline-size}.sp-shell{position:relative;padding:14px;background:var(--sp-bg);border:1px solid var(--sp-line);border-radius:26px;min-width:0}
 .sp-header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px 12px;margin:2px 4px 12px}.sp-header>.sp-chip:only-child{margin-left:auto}.sp-eyebrow{color:var(--sp-muted);font-size:10px;letter-spacing:1.7px;font-weight:750;margin-bottom:7px}.sp-title{font-size:25px;line-height:1.14;font-weight:780;letter-spacing:-.7px;overflow-wrap:anywhere}.sp-title b{color:var(--sp-accent);font-weight:800}
-.sp-row{border:1px solid var(--sp-line);background:var(--sp-tile);border-radius:22px;padding:10px;min-width:0}
+.sp-row{border:1px solid var(--sp-line);background:var(--sp-tile);border-radius:22px;padding:8px;min-width:0}
 .sp-row.sp-alarm{margin-bottom:8px}.sp-devs+.sp-extras,.sp-extras+.sp-devs{margin-top:8px}
 .sp-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:650;line-height:1.2;background:var(--sp-button);color:var(--sp-text);max-width:100%}
 .sp-chip .sp-icon{width:14px;height:14px;--mdc-icon-size:14px}.sp-chip.ok .sp-icon{color:var(--sp-accent)}
@@ -430,18 +435,18 @@ const SP_STYLE = `
 .sp-trigger-alert .sp-trigger-note{display:block;margin-top:3px;font-size:11px;color:#fff;line-height:1.45}
 .sp-row.sp-alarm-triggered{border-color:#b83a42;box-shadow:inset 0 0 0 1px #b83a42}
 .sp-row.sp-alarm-triggered .sp-sub .sp-status{background:#b83a42}
-.sp-main{display:flex;align-items:center;gap:11px;min-height:44px}.sp-orb{flex:none;width:43px;height:43px;border-radius:50%;background:var(--sp-circle);display:grid;place-items:center}.sp-meta{flex:1;min-width:0}.sp-name{font-size:14px;font-weight:600;line-height:1.3}.sp-sub{font-size:12px;color:var(--sp-muted);margin-top:3px;line-height:1.45;overflow-wrap:anywhere}.sp-status{display:inline-block;width:7px;height:7px;border-radius:50%;background:#8f9990;margin-right:5px;vertical-align:1px}.sp-status.ok{background:var(--sp-accent)}.sp-status.error{background:var(--sp-red)}.sp-status.warn{background:var(--sp-amber)}.sp-status.unk{background:transparent;box-shadow:inset 0 0 0 1.5px #8f9990}
+.sp-main{display:flex;align-items:center;gap:11px;min-height:44px}.sp-orb{flex:none;width:38px;height:38px;border-radius:50%;background:var(--sp-circle);display:grid;place-items:center}.sp-meta{flex:1;min-width:0}.sp-name{font-size:14px;font-weight:600;line-height:1.3}.sp-sub{font-size:12px;color:var(--sp-muted);margin-top:3px;line-height:1.45;overflow-wrap:anywhere}.sp-status{display:inline-block;width:7px;height:7px;border-radius:50%;background:#8f9990;margin-right:5px;vertical-align:1px}.sp-status.ok{background:var(--sp-accent)}.sp-status.error{background:var(--sp-red)}.sp-status.warn{background:var(--sp-amber)}.sp-status.unk{background:transparent;box-shadow:inset 0 0 0 1.5px #8f9990}
 /* Compact Home Assistant card previews use the card's actual width, not the browser viewport. */
 .sp-device-main{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
-.sp-device-info{display:flex;align-items:center;gap:10px;flex:1 1 150px;min-width:0}.sp-device-info .sp-orb{width:38px;height:38px}.sp-device-info .sp-orb .sp-icon{width:19px;height:19px;--mdc-icon-size:19px}
+.sp-device-info{display:flex;align-items:center;gap:10px;flex:1 1 150px;min-width:0}.sp-device-info .sp-orb{width:34px;height:34px}.sp-device-info .sp-orb .sp-icon{width:18px;height:18px;--mdc-icon-size:18px}
 .sp-device-info .sp-meta{min-width:0}
 .sp-device-info .sp-name,.sp-device-info .sp-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}.sp-device-info .sp-sub{font-size:11.5px;margin-top:1px}
 .sp-device-main>.sp-button,.sp-device-main>.sp-buttons{margin-left:auto}
 .sp-device-main .sp-buttons{align-items:center;flex-wrap:nowrap;min-width:0}
 .sp-device-main .sp-orb .sp-icon{display:flex;align-items:center;justify-content:center}
-.sp-amain{display:flex;flex-direction:column;gap:10px}.sp-ahead{display:flex;align-items:center;gap:10px;min-width:0}.sp-ahead .sp-orb{width:40px;height:40px}.sp-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sp-mode{border:1px solid transparent;border-radius:14px;background:var(--sp-button);min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;line-height:1.2}.sp-mode .sp-icon{width:19px;height:19px;--mdc-icon-size:19px}.sp-mode.selected{background:var(--sp-circle);border-color:var(--sp-line);font-weight:600}
-.sp-button{border:1px solid var(--sp-line);background:var(--sp-circle);padding:9px 12px;border-radius:999px;font-size:12px;font-weight:550;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;min-height:36px}.sp-button .sp-icon{width:16px;height:16px;--mdc-icon-size:16px}.sp-buttons{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.sp-mini{border-top:1px solid var(--sp-line);margin-top:10px;padding-top:9px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.sp-pill.sp-warn{color:var(--sp-amber)}.sp-pill{display:inline-flex;gap:5px;align-items:center;min-height:17px;line-height:1.3;color:var(--sp-muted);font-size:11px}.sp-pill .sp-icon{width:14px;height:14px;--mdc-icon-size:14px;display:block}.sp-critical{color:var(--sp-red)!important}.sp-focus{border-color:var(--sp-accent)!important;box-shadow:inset 0 0 0 1px var(--sp-accent)}.sp-alarm-focus{border-color:var(--sp-red)!important}.sp-pulse{animation:sp-breathe 2.5s ease-in-out infinite}@keyframes sp-breathe{0%,100%{box-shadow:inset 0 0 0 1px var(--sp-accent)}50%{box-shadow:inset 0 0 0 2px var(--sp-accent)}}.sp-section{color:var(--sp-muted);font-weight:700;font-size:10px;letter-spacing:1.7px;margin:14px 4px 8px}
-.sp-extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}.sp-sensor{width:100%;text-align:left;min-width:0;border:1px solid var(--sp-line);background:var(--sp-tile);padding:8px 10px;border-radius:20px;display:flex;align-items:center;min-height:58px}.sp-sensor-main{display:flex;align-items:center;gap:9px;min-width:0;width:100%}.sp-sensor-orb{width:34px;height:34px;flex:none;border-radius:50%;background:var(--sp-circle);display:grid;place-items:center}.sp-sensor-orb .sp-icon{width:18px;height:18px;--mdc-icon-size:18px}.sp-sensor-text{flex:1;display:block;min-width:0}.sp-sensor .sp-name{display:block;font-size:12.5px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.sp-sensor .sp-sub{display:block;font-size:11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.sp-sensor-main>.sp-icon:last-child{width:15px;height:15px;--mdc-icon-size:15px;flex:none;color:var(--sp-muted)}.sp-sensor.sp-focus{border-color:var(--sp-accent)!important}.sp-sensor.sp-focus .sp-sensor-orb{background:var(--sp-accent)}.sp-sensor.sp-focus .sp-sensor-orb .sp-icon{color:#fff}.sp-sensor.sp-pulse{animation:sp-breathe 2.5s ease-in-out infinite}.sp-sensor:active,.sp-button:active,.sp-mode:active{transform:scale(.99)}
+.sp-amain{display:flex;flex-direction:column;gap:8px}.sp-ahead{display:flex;align-items:center;gap:10px;min-width:0}.sp-ahead .sp-orb{width:36px;height:36px}.sp-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sp-mode{border:1px solid transparent;border-radius:14px;background:var(--sp-button);min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;line-height:1.2}.sp-mode .sp-icon{width:19px;height:19px;--mdc-icon-size:19px}.sp-mode.selected{background:var(--sp-circle);border-color:var(--sp-line);font-weight:600}
+.sp-button{border:1px solid var(--sp-line);background:var(--sp-circle);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:550;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;min-height:34px}.sp-button .sp-icon{width:16px;height:16px;--mdc-icon-size:16px}.sp-buttons{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.sp-mini{border-top:1px solid var(--sp-line);margin-top:8px;padding-top:7px;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.sp-pill.sp-warn{color:var(--sp-amber)}.sp-pill{display:inline-flex;gap:5px;align-items:center;min-height:17px;line-height:1.3;color:var(--sp-muted);font-size:11px}.sp-pill .sp-icon{width:14px;height:14px;--mdc-icon-size:14px;display:block}.sp-critical{color:var(--sp-red)!important}.sp-focus{border-color:var(--sp-accent)!important;box-shadow:inset 0 0 0 1px var(--sp-accent)}.sp-alarm-focus{border-color:var(--sp-red)!important}.sp-pulse{animation:sp-breathe 2.5s ease-in-out infinite}@keyframes sp-breathe{0%,100%{box-shadow:inset 0 0 0 1px var(--sp-accent)}50%{box-shadow:inset 0 0 0 2px var(--sp-accent)}}.sp-section{color:var(--sp-muted);font-weight:700;font-size:10px;letter-spacing:1.7px;margin:12px 4px 7px}
+.sp-extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}.sp-sensor{width:100%;text-align:left;min-width:0;border:1px solid var(--sp-line);background:var(--sp-tile);padding:7px 9px;border-radius:20px;display:flex;align-items:center;min-height:50px}.sp-sensor-main{display:flex;align-items:center;gap:9px;min-width:0;width:100%}.sp-sensor-orb{width:30px;height:30px;flex:none;border-radius:50%;background:var(--sp-circle);display:grid;place-items:center}.sp-sensor-orb .sp-icon{width:17px;height:17px;--mdc-icon-size:17px}.sp-sensor-text{flex:1;display:block;min-width:0}.sp-sensor .sp-name{display:block;font-size:12.5px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}.sp-sensor .sp-sub{display:block;font-size:11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.sp-sensor-main>.sp-icon:last-child{width:15px;height:15px;--mdc-icon-size:15px;flex:none;color:var(--sp-muted)}.sp-sensor.sp-focus{border-color:var(--sp-accent)!important}.sp-sensor.sp-focus .sp-sensor-orb{background:var(--sp-accent)}.sp-sensor.sp-focus .sp-sensor-orb .sp-icon{color:#fff}.sp-sensor.sp-pulse{animation:sp-breathe 2.5s ease-in-out infinite}.sp-sensor:active,.sp-button:active,.sp-mode:active{transform:scale(.99)}
 .sp-note{border:1px solid var(--sp-line);border-radius:12px;margin-top:12px;padding:9px 11px;color:var(--sp-muted);font-size:11px}.sp-note.error{color:var(--sp-red)}.sp-small{font-size:11px;color:var(--sp-muted)}.sp-spinner{opacity:.6}
 .sp-backdrop{position:fixed;inset:0;background:#0009;z-index:999;display:flex;align-items:center;justify-content:center;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.sp-dialog{width:min(390px,100%);max-height:min(88vh,680px);max-height:min(88dvh,680px);display:flex;flex-direction:column;overflow:hidden;background:var(--sp-bg);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:26px;box-shadow:0 18px 60px #0005}.sp-dialoghead{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px 12px 18px;background:var(--sp-bg);border-bottom:1px solid var(--sp-line)}.sp-dialoghead strong{flex:1;min-width:0;font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.sp-dbody{overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 18px;min-width:0}.sp-close{display:flex;justify-content:center;align-items:center;flex:none;line-height:0;padding:0;border:1px solid var(--sp-line);background:var(--sp-tile);color:var(--sp-text);width:40px;height:40px;border-radius:50%;margin:0}.sp-close .sp-icon{width:18px;height:18px;--mdc-icon-size:18px;display:block;margin:0}.sp-dialog .sp-sub{margin:2px 0 14px}.sp-item{display:flex;width:100%;align-items:center;gap:8px;border:1px solid var(--sp-line);border-radius:14px;background:var(--sp-tile);padding:12px;margin-top:7px;text-align:left}.sp-item .sp-meta{min-width:0}.sp-entity{font-size:10px;color:var(--sp-muted);overflow-wrap:anywhere}.sp-dots{display:flex;gap:12px;justify-content:center;min-height:14px;padding:12px 0 14px}.sp-pin-dot{width:12px;height:12px;border-radius:50%;border:1px solid var(--sp-muted)}.sp-pin-dot.full{background:var(--sp-text)}.sp-pad{display:grid;grid-template-columns:repeat(3,72px);gap:10px;justify-content:center;margin:4px 0 14px}.sp-pad button{width:72px;height:56px;border-radius:18px;border:1px solid var(--sp-line);background:var(--sp-tile);padding:0;display:flex;align-items:center;justify-content:center;line-height:1;color:var(--sp-text);font-size:24px;font-weight:500}
 .sp-pad button:active{background:var(--sp-line)}
@@ -450,11 +455,11 @@ const SP_STYLE = `
 .sp-kerr{text-align:center;color:var(--sp-red);font-size:12.5px;font-weight:600;min-height:18px;margin:2px 0 6px}
 .sp-toast{position:absolute;z-index:3;left:12px;right:12px;top:12px;padding:9px 11px;border-radius:12px;background:var(--sp-bg);border:1px solid var(--sp-red);color:var(--sp-red);font-size:11px;line-height:1.4;box-shadow:0 6px 20px #0003}.sp-input{width:100%;border:1px solid var(--sp-line);border-bottom:1px solid var(--sp-muted);background:var(--sp-tile);color:var(--sp-text);font:inherit;font-size:18px;border-radius:10px 10px 0 0;padding:13px}.sp-wide{display:block;width:100%;border:0;border-radius:14px;margin-top:13px;padding:13px;background:var(--sp-accent);color:white;font-weight:730}.sp-wide .sp-icon{width:18px;height:18px;--mdc-icon-size:18px;margin-right:7px;color:#fff}.sp-wide:disabled{opacity:.4}.sp-error{font-size:12px;color:var(--sp-red);padding-top:8px}.sp-camera{margin:12px 0;border-radius:17px;background:var(--sp-tile);padding:15px;text-align:center}.sp-snapshot{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:12px}.sp-snapshot-label{font-size:12px;color:var(--sp-muted);font-weight:650;margin-bottom:9px}.sp-camera .sp-icon{margin:auto}.sp-event,.sp-event-location{display:flex;gap:10px;align-items:center;border:1px solid var(--sp-line);background:var(--sp-tile);border-radius:14px;padding:11px 12px;margin-top:8px;font-size:12px}.sp-event .sp-small{margin-top:3px}.sp-event.active-accent{background:var(--sp-accent);color:#fff;border-color:var(--sp-accent)}.sp-event.active-accent .sp-small{color:#fff}.sp-event-location{font-size:11px;color:var(--sp-muted)}
 .sp-event strong{font-weight:600}.sp-trigger-alert strong{font-weight:600}
-.sp-history-trigger{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:6px 2px;min-height:32px;text-align:left;background:none;border:0;font-size:11px;color:var(--sp-muted)}
+.sp-history-trigger{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:4px 2px;min-height:30px;flex:0 1 auto;min-width:0;white-space:nowrap;text-align:left;background:none;border:0;font-size:11px;color:var(--sp-muted)}
 .sp-history-trigger .sp-icon{width:15px;height:15px;--mdc-icon-size:15px}.sp-history-trigger span{flex:none}
 .sp-siren-controls{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:10px}.sp-siren-label{width:100%;font-size:11px;color:var(--sp-muted)}
 @container (min-width:520px){.sp-devs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container (min-width:560px){.sp-amain{flex-direction:row;align-items:center;justify-content:space-between}.sp-actions{width:min(340px,58%)}}
+@container (min-width:560px){.sp-amain{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.sp-ahead{flex:1}.sp-actions{width:min(340px,58%)}}
 @container (min-width:680px){.sp-extras{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container (max-width:420px){.sp-sensor-main>.sp-icon:last-child{display:none}.sp-device-info .sp-sub{white-space:normal;overflow:visible}.sp-sensor-main{gap:8px}.sp-sensor{padding:8px}.sp-button{font-size:11px;padding:7px 9px}.sp-mode{font-size:10px}}
 @container (max-width:420px){.sp-title{font-size:23px}}
@@ -540,7 +545,7 @@ class SecurityPanelCard extends HTMLElement {
     this._lastActivities=new Map();this._historyRequests=new Set();this._historyVersion=0;
     this._lastAlarmEvent=null;this._alarmHistoryChecked='';this._alarmHistoryLoading=false;
     this._media=typeof window.matchMedia==='function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    this._onAppearance=()=>this._paint(); this._media?.addEventListener?.('change',this._onAppearance);
+    this._onAppearance=()=>this._paint();
     this.shadowRoot.addEventListener('click',e=>this._click(e));
     this.shadowRoot.addEventListener('input',e=>this._input(e));
     this.shadowRoot.addEventListener('keydown',e=>{
@@ -551,11 +556,13 @@ class SecurityPanelCard extends HTMLElement {
       else if(e.key==='Enter'&&e.target?.tagName!=='BUTTON'){e.preventDefault();this.shadowRoot.querySelector('[data-action="verify-pin"],[data-action="send-alarm"]')?.click();}
     });
   }
-  connectedCallback(){this._lastRender='';this._paint();}
-  disconnectedCallback(){this._media?.removeEventListener?.('change',this._onAppearance);}
+  connectedCallback(){this._media?.removeEventListener?.('change',this._onAppearance);this._media?.addEventListener?.('change',this._onAppearance);this._lastRender='';this._paint();}
+  disconnectedCallback(){this._media?.removeEventListener?.('change',this._onAppearance);clearTimeout(this._errTimer);}
   setConfig(raw) { const prev=this._config.alarm_entity;this._config=spConfig(raw);if(prev!==this._config.alarm_entity){this._lastAlarmEvent=null;this._alarmHistoryChecked='';}this._paint(); }
   set hass(hass) { this._hass=hass; this._paint(); }
   getCardSize(){return 7;}
+  // Sections view: full width by default, never narrower than half a section.
+  getGridOptions(){return {columns:12,min_columns:6};}
   _entity(id){return id ? this._hass?.states?.[id] : undefined;}
   // Home Assistant's own translated state text, only when it is in the language the card is showing.
   _ha(entity){
@@ -578,7 +585,7 @@ class SecurityPanelCard extends HTMLElement {
     const dots=Math.max(4,this._pin.length);
     return `<div class="sp-dots">${Array.from({length:dots},(_,i)=>`<span class="sp-pin-dot ${i<this._pin.length?'full':''}"></span>`).join('')}</div><div class="sp-kerr" role="alert">${spEscape(this._modal?.error||'')}</div><div class="sp-pad">${['1','2','3','4','5','6','7','8','9'].map(key).join('')}<span></span>${key('0')}<button type="button" class="sp-bk" data-key="del" aria-label="${T('p_del')}" ${this._pin.length?'':'disabled'}>${spIcon('backspace')}</button></div>`;
   }
-  _theme(){return this._config.theme_mode==='auto'?(this._hass?.themes?.darkMode||this._media?.matches?'dark':'light'):this._config.theme_mode;}
+  _theme(){return this._config.theme_mode==='auto'?(spDarkMode(this._hass,this._media)?'dark':'light'):this._config.theme_mode;}
   _selected(ids){return ids.map(id=>({id,item:this._entity(id)}));}
   _summary(group){
     const chosen=this._selected(this._config[group]); const usable=chosen.filter(x=>spKnown(x.item));
@@ -682,7 +689,7 @@ class SecurityPanelCard extends HTMLElement {
     const alarmMini=[sirenLabel?`<span class="sp-pill ${sirenState?'sp-critical':''}">${spIcon('siren')}${spEscape(sirenLabel)}</span>`:'',baseLabel?`<span class="sp-pill ${baseHealthy===false?'sp-critical':!spKnown(bs)?'sp-warn':''}">${spIcon(!spKnown(bs)||baseHealthy===false?'alert':'circle')}${spEscape(baseLabel)}</span>`:''].filter(Boolean).join('');
     const lastAlarm=spTimeInfo(this._lastAlarmEvent);
     const historyLabel=lastAlarm?T('last_alarm',{ago:spEscape(lastAlarm.ago)}):T('last_alarm_q');
-    const alarmHistory=cfg.alarm_entity?`<button class="sp-history-trigger" type="button" data-action="detail-alarm-history">${spIcon('alert')}<span>${historyLabel}</span>${spIcon('chevron')}</button>`:'';
+    const alarmHistory=cfg.alarm_entity?`<button class="sp-history-trigger ${lastAlarm?'sp-critical':''}" type="button" data-action="detail-alarm-history" aria-label="${historyLabel}" title="${historyLabel}">${spIcon(lastAlarm?'alert':'history')}<span>${lastAlarm?spEscape(lastAlarm.ago):historyLabel}</span>${spIcon('chevron')}</button>`:'';
     const sirenControl=cfg.siren_manual_enabled && cfg.siren_control_entity ?
       `<div class="sp-siren-controls"><span class="sp-siren-label">${T('siren_manual')}</span><button class="sp-button" type="button" data-action="siren-on" ${disabled||!manualSirenKnown||manualSiren.state!=='off'?'disabled':''}>${spIcon('siren')}${T('b_siren_on')}</button><button class="sp-button" type="button" data-action="siren-off" ${disabled||!manualSirenKnown||manualSiren.state!=='on'?'disabled':''}>${spIcon('power')}${T('b_siren_off')}</button></div>`:'';
     const nvrBtns=nvr===true?btn(T('b_off'),'nvr-off','power',disabled||!cfg.nvr_off_script||!this._entity(cfg.nvr_off_script)):nvr===false?btn(T('b_on'),'nvr-on','power',disabled||!cfg.nvr_on_script||!this._entity(cfg.nvr_on_script)):`${btn(T('b_on'),'nvr-on','power',disabled||!cfg.nvr_on_script||!this._entity(cfg.nvr_on_script))}${btn(T('b_off'),'nvr-off','power',disabled||!cfg.nvr_off_script||!this._entity(cfg.nvr_off_script))}`;
@@ -694,7 +701,7 @@ class SecurityPanelCard extends HTMLElement {
     if(cfg.show_camera){
       const latest=cfg.camera_last_event_entity?this._entity(cfg.camera_last_event_entity)?.state:this._lastActive(cfg.camera_motion_entity);
       const event=spTimeInfo(latest);
-      tiles.camera=display('camera',spName(cfg,'camera_name'),'eye',!cfg.image_entity?T('img_cfg'):!spKnown(picture)?T('img_na'):`${event?T('mv_ago',{ago:event.ago}):cfg.recording_entity?(record===true?T('rec'):record===false?T('rec_inactive'):T('rec_nd')):T('mv_nd')}${cb!==null?` · ${T('tile_bat',{n:cb})}`:''}`,cameraMotion===true||cameraPerson===true||record===true);
+      tiles.camera=display('camera',spName(cfg,'camera_name'),'eye',!cfg.image_entity?T('img_cfg'):!spKnown(picture)?T('img_na'):`${event?T('mv_ago',{ago:event.ago}):cfg.recording_entity?(record===true?T('rec'):record===false?T('rec_inactive'):T('rec_nd')):(cameraMotion===false?T('st_nomotion'):T('mv_nd'))}${cb!==null?` · ${T('tile_bat',{n:cb})}`:''}`,cameraMotion===true||cameraPerson===true||record===true);
     }
     const notes=!cfg.controls_enabled?`<div class="sp-note">${T('note_ro')}</div>`:'';
     const toast=this._error?`<div class="sp-toast" role="alert">${spEscape(this._error)}</div>`:'';
@@ -703,7 +710,7 @@ class SecurityPanelCard extends HTMLElement {
     const keepScroll=this.shadowRoot.querySelector('.sp-dbody')?.scrollTop||0;
 const alarmBanner=alarmTriggered?`<section class="sp-trigger-alert" role="alert" aria-live="polite">${spIcon('siren')}<div class="sp-trigger-text"><strong>${T('trig_t')}</strong><span class="sp-trigger-note">${T('trig_n')}</span></div></section>`:'';
     const alarmHtml=cfg.show_alarm?`${alarmBanner}
-      <section class="sp-row sp-alarm ${alarmTriggered?'sp-alarm-triggered':''}"><div class="sp-amain"><div class="sp-ahead"><div class="sp-orb">${spIcon(aState==='disarmed'?'shieldoff':aState==='armed_home'?'home':'shield')}</div><div class="sp-meta"><div class="sp-name">${spEscape(spName(cfg,'alarm_name'))}</div><div class="sp-sub">${unit(aLabel,aState==='armed_home'||aState==='armed_away'?'ok':alarmTriggered?'error':!spKnown(alarm)?'warn':'')}</div></div></div><div class="sp-actions">${modes}</div></div>${sirenControl}${alarmMini||alarmHistory?`<div class="sp-mini">${alarmMini}${alarmHistory}</div>`:''}</section>`:'';
+      <section class="sp-row sp-alarm ${alarmTriggered?'sp-alarm-triggered':''}"><div class="sp-amain"><div class="sp-ahead"><div class="sp-orb">${spIcon(aState==='disarmed'?'shieldoff':aState==='armed_home'?'home':'shield')}</div><div class="sp-meta"><div class="sp-name">${spEscape(spName(cfg,'alarm_name'))}</div><div class="sp-sub">${unit(aLabel,aState==='armed_home'||aState==='armed_away'?'ok':alarmTriggered?'error':!spKnown(alarm)?'warn':'')}</div></div>${alarmHistory}</div><div class="sp-actions">${modes}</div></div>${sirenControl}${alarmMini?`<div class="sp-mini">${alarmMini}</div>`:''}</section>`:'';
     const nvrHtml=`<section class="sp-row"><div class="sp-device-main"><div class="sp-device-info"><div class="sp-orb">${spIcon('video')}</div><div class="sp-meta"><div class="sp-name">${spEscape(spName(cfg,'nvr_name'))}</div><div class="sp-sub">${unit(nvrStatus,nvrDot)}</div></div></div><div class="sp-buttons">${nvrBtns}</div></div></section>`;
     const lockHtml=`<section class="sp-row"><div class="sp-device-main"><div class="sp-device-info"><div class="sp-orb">${spIcon(lockState==='unlocked'?'unlock':'lock')}</div><div class="sp-meta"><div class="sp-name">${spEscape(spName(cfg,'lock_name'))}</div><div class="sp-sub">${unit(lockStatus,lockState==='locked'?'ok':lockState==='jammed'?'error':!spKnown(lock)?'warn':'')}${lb!==null?` · ${T('bat',{n:lb})}`:''}</div></div></div>${btn(lockAction==='unlock'?T('b_unlock'):T('b_lock'),lockAction,lockAction==='unlock'?'unlock':'lock',disabled||!lockCan)}</div></section>`;
     // Modules are rendered in the configured order; neighbouring modules of the same kind share one grid.
@@ -720,9 +727,14 @@ const alarmBanner=alarmTriggered?`<section class="sp-trigger-alert" role="alert"
       run.push(html);
     }
     flush();
-    this.shadowRoot.innerHTML=`<style>${SP_STYLE}</style><div class="sp-cq"><div class="sp-shell">${toast}
+    // The stylesheet is attached once; updates replace only the content. The peephole image element is kept when unchanged.
+    if(!this._root||!this._root.isConnected){this.shadowRoot.innerHTML=`<style>${SP_STYLE}</style><div class="sp-root"></div>`;this._root=this.shadowRoot.querySelector('.sp-root');}
+    this._root.setAttribute('lang',SP_CUR);
+    const oldImg=this._root.querySelector('img.sp-snapshot');
+    this._root.innerHTML=`<div class="sp-cq"><div class="sp-shell">${toast}
       <header class="sp-header">${cfg.show_eyebrow||cfg.show_title?`<div>${cfg.show_eyebrow?`<div class="sp-eyebrow" ${cfg.show_title?'':'style="margin-bottom:0"'}>${spEscape(cfg.eyebrow)}</div>`:''}${cfg.show_title?`<div class="sp-title">${spEscape(spName(cfg,'title'))}<b>.</b></div>`:''}</div>`:''}${chip}</header>
       ${alarmHtml}${body}${notes}</div></div>${this._modal?this._modalMarkup():''}`;
+    if(oldImg){const img=this._root.querySelector('img.sp-snapshot');if(img&&img.getAttribute('src')===oldImg.getAttribute('src'))img.replaceWith(oldImg);}
     this._bindStateIcons();
     if(keepFocus&&!this._focusModal)this.shadowRoot.querySelector(keepFocus)?.focus?.();
     if(this._modal){const db=this.shadowRoot.querySelector('.sp-dbody');if(db&&keepScroll)db.scrollTop=keepScroll;this._lockScroll();if(this._focusModal){this._focusModal=false;this.shadowRoot.querySelector('.sp-close')?.focus?.();}}

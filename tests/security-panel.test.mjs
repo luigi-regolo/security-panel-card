@@ -14,7 +14,7 @@ const context={
 };
 context.globalThis=context;
 vm.createContext(context);
-vm.runInContext(code+'\nglobalThis.__test={spConfig,spEntity,spList,spKnown,spSensorState,spPercent,spStateLabel,spEscape,spPinMake,spPinCheck,spImageUrl,spTimeInfo,spLatestActive,spLatestTransition,spIcon,spStateIcon,SP_STR,SP_LANGS,SP_MOD_ORDER,SP_MOD_FLAG,T,TP,spPickLang,spName,setLang:l=>{SP_CUR=l;}};',context);
+vm.runInContext(code+'\nglobalThis.__test={spDarkMode,spConfig,spEntity,spList,spKnown,spSensorState,spPercent,spStateLabel,spEscape,spPinMake,spPinCheck,spImageUrl,spTimeInfo,spLatestActive,spLatestTransition,spIcon,spStateIcon,SP_STR,SP_LANGS,SP_MOD_ORDER,SP_MOD_FLAG,T,TP,spPickLang,spName,setLang:l=>{SP_CUR=l;}};',context);
 const f=context.__test;
 f.setLang('it'); // the existing checks below use the Italian texts
 
@@ -71,7 +71,7 @@ test('supports image entities for a last snapshot and not camera streams',()=>{
   assert.equal(cfg.image_entity,'image.front_door');
   assert.equal(f.spConfig({image_entity:'camera.stream'}).image_entity,'');
   assert.match(code, /Entità|Ultima immagine rilevata/);
-  assert.match(code, /connectedCallback\(\)\{this\._lastRender='';this\._paint\(\);\}/);
+  assert.match(code, /connectedCallback\(\)\{[^}]*this\._lastRender='';this\._paint\(\);\}/);
 });
 test('snapshot URLs must be local relative resources only',()=>{
   assert.equal(f.spImageUrl({state:'2026-10-18T09:00:00Z',attributes:{entity_picture:'/api/image_proxy/image.front_door?token=xyz'}}),'/api/image_proxy/image.front_door?token=xyz&sp_v=2026-10-18T09%3A00%3A00Z');
@@ -218,7 +218,7 @@ test('native MDI glyph aligns with button text via matching icon size',()=>{
 });
 test('sensor tiles are single-row, same height, and keep accessible detail labels',()=>{
   assert.match(code,/\.sp-extras\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);grid-auto-rows:1fr;gap:8px\}/);
-  assert.match(code,/\.sp-sensor\{[^}]*min-height:58px/);
+  assert.match(code,/\.sp-sensor\{[^}]*min-height:50px/);
   assert.match(code,/\.sp-sensor \.sp-sub\{[^}]*white-space:normal;overflow-wrap:anywhere/);
   assert.match(code,/\.sp-sensor \.sp-name\{[^}]*white-space:normal;overflow-wrap:anywhere/);
   assert.doesNotMatch(code,/\.sp-sensor \.sp-(name|sub)\{[^}]*text-overflow:ellipsis/);
@@ -296,4 +296,29 @@ test('editor has Alarm, Modules and Appearance sections like Alarm Keeper and Do
   assert.match(code,/data-move="\$\{i\}:-1"/);
   assert.match(code,/data-choice="language"/);
   assert.ok(!/Aspetto Edera|Aspect Edera/.test(code));
+});
+
+test('automatic theme follows the Home Assistant choice before the system setting',()=>{
+  assert.equal(f.spDarkMode({themes:{darkMode:false}},{matches:true}),false);
+  assert.equal(f.spDarkMode({themes:{darkMode:true}},{matches:false}),true);
+  assert.equal(f.spDarkMode({themes:{}},{matches:true}),true);
+  assert.equal(f.spDarkMode(null,null),false);
+});
+test('system theme listener is attached again after the card is reconnected',()=>{
+  assert.match(code,/connectedCallback\(\)\{this\._media\?\.removeEventListener\?\.\('change',this\._onAppearance\);this\._media\?\.addEventListener\?\.\('change',this\._onAppearance\);/);
+});
+test('stylesheet is attached once and updates replace only the content',()=>{
+  assert.match(code,/this\._root\.innerHTML=`<div class="sp-cq">/);
+  assert.equal((code.match(/<style>\$\{SP_STYLE\}<\/style>/g)||[]).length,1);
+});
+test('sections view grid options keep the card at least half a section wide',()=>{
+  assert.match(code,/getGridOptions\(\)\{return \{columns:12,min_columns:6\};\}/);
+});
+test('peephole tile reports an idle motion sensor instead of missing data',()=>{
+  assert.match(code,/cameraMotion===false\?T\('st_nomotion'\):T\('mv_nd'\)/);
+});
+test('percent values never wrap away from their number and long sensor names hyphenate',()=>{
+  assert.ok(!/\{n\} %/.test(code));
+  assert.match(code,/\.sp-sensor \.sp-name\{[^}]*hyphens:auto/);
+  assert.match(code,/this\._root\.setAttribute\('lang',SP_CUR\)/);
 });
